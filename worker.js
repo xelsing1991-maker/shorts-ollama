@@ -46,7 +46,12 @@ async function shorts(){
  const all=(q,root=document)=>[...root.querySelectorAll(q)].filter(visible)
  const button=(re,root)=>all('button',root).find(e=>re.test(e.getAttribute('aria-label')||e.innerText.trim()))
  const check=()=>{if(stopped||document.hidden||!location.pathname.startsWith('/shorts/'))throw Error('Остановлено')}
- async function wait(fn){for(let i=0;i<40;i++){check();const x=fn();if(x)return x;await sleep(250)}throw Error('Элемент YouTube недоступен')}
+ async function wait(fn,message,tries=40){
+  for(let i=0;i<tries;i++){check();const x=fn();if(x)return x;await sleep(250)}
+  check()
+  if(message)throw Error(message)
+  return null
+ }
  const panel=()=>all('ytd-engagement-panel-section-list-renderer, #anchored-panel').find(e=>e.querySelector('#simplebox-placeholder'))
  const box=document.createElement('div')
  box.style.cssText='position:fixed;left:8px;bottom:15px;z-index:2147483647;background:#162030;color:white;font:15px sans-serif;padding:14px;max-width:290px;border-radius:12px'
@@ -71,9 +76,17 @@ async function shorts(){
   const path=location.pathname
   if(!history[path]){
    status('Читаю обсуждение')
-   if(!panel())(await wait(()=>button(/Посмотреть .*комментар|View .*comment/i))).click()
-   await sleep(2200)
-   const p=panel(),v=all('video').find(e=>e.videoWidth)
+   if(!panel()){
+    const open=await wait(()=>button(/Посмотреть .*комментар|View .*comment|^Комментарии|^Comments/i),null,12)
+    if(location.pathname!==path)throw Error('Ролик сменился')
+    if(open&&!open.disabled&&open.getAttribute('aria-disabled')!=='true')open.click()
+   }
+   const p=await wait(()=>{
+    const current=panel()
+    return current&&all('#content-text',current).length&&current
+   },null,16)
+   if(!p)status('Нет доступного обсуждения, пропускаю')
+   const v=all('video').find(e=>e.videoWidth)
    const comments=p?all('#content-text',p).map(e=>e.innerText.trim().slice(0,250)).filter(Boolean).slice(0,6):[]
    if(v&&comments.length){
     const c=document.createElement('canvas')
@@ -88,17 +101,17 @@ async function shorts(){
      status('Публикую — '+text)
      if(location.pathname!==path||!p.isConnected)throw Error('Ролик сменился')
      p.querySelector('#simplebox-placeholder').click()
-     const field=await wait(()=>all('#contenteditable-root',p)[0])
+     const field=await wait(()=>all('#contenteditable-root',p)[0],'Не открылось поле комментария')
      if(field.innerText.trim())throw Error('Есть черновик')
      field.focus();document.execCommand('insertText',false,text)
-     const submit=await wait(()=>button(/^(Оставить комментарий|Comment)$/i,p))
+     const submit=await wait(()=>button(/^(Оставить комментарий|Comment)$/i,p),'Не найдена кнопка отправки')
      check()
      if(location.pathname!==path||field.innerText.trim()!==text||submit.disabled)throw Error('Проверьте текст')
      history[path]=text
      await chrome.storage.local.set({history})
      check();if(location.pathname!==path)throw Error('Ролик сменился')
      submit.click()
-     await wait(()=>all('#content-text',p).some(e=>e.innerText.includes(text.slice(0,12))))
+     await wait(()=>all('#content-text',p).some(e=>e.innerText.includes(text.slice(0,12))),'YouTube не подтвердил публикацию. Повторно не отправляю')
      count++;chrome.runtime.sendMessage({count}).catch(()=>{})
     }
    }
@@ -106,11 +119,13 @@ async function shorts(){
   if(count>=limit)break
   check()
   if(location.pathname!==path)throw Error('Ролик сменился')
-  const p=panel()
+  const p=panel()||all('#anchored-panel,ytd-engagement-panel-section-list-renderer').find(e=>button(/^(Закрыть|Close)$/i,e))
   if(p)button(/^(Закрыть|Close)$/i,p)?.click()
   await sleep(400);check()
-  ;(await wait(()=>button(/Следующее видео|Next video/i))).click()
-  await wait(()=>location.pathname!==path);await sleep(1500)
+  const next=await wait(()=>button(/Следующее видео|Next video/i),'Не найдена кнопка следующего видео')
+  if(location.pathname!==path)throw Error('Ролик сменился')
+  next.click()
+  await wait(()=>location.pathname!==path,'YouTube не переключился на следующий ролик');await sleep(1500)
  }
  return String(count)
  }catch(e){if(!stopped)alert('Shorts — подтверждено '+count+'. '+e.message);return String(count)}
