@@ -1,7 +1,7 @@
 {
- "manifest_version":3,"name":"Shorts • Ollama","version":"1.1",
+ "manifest_version":3,"name":"Shorts • Ollama","version":"1.2",
  "permissions":["activeTab","scripting","storage"],
- "host_permissions":["http://127.0.0.1:11434/*"],
- "action":{"default_title":"Shorts — выбрать количество / остановить"},
+ "host_permissions":["http://127.0.0.1/*","http://localhost/*"],
+ "action":{"default_title":"Shorts — настройки и управление","default_popup":"menu.html"},
  "background":{"service_worker":"worker.js"}
 }
