@@ -1,10 +1,18 @@
-# Shorts Ollama 1.2
+# YouTube Shorts AI Commenter
+## Автокомментарии к YouTube Shorts с локальным ИИ
 
-Расширение Chrome для YouTube Shorts. Локальная модель пишет комментарии на русском по заголовку ролика и первым шести видимым репликам зрителей. Если модель поддерживает изображения, можно добавить один кадр видео. Звук не анализируется.
+**Shorts Ollama 1.2** · Chrome Extension · [Download ZIP / Скачать ZIP](https://github.com/xelsing1991-maker/shorts-ollama/archive/refs/heads/main.zip) · [Инструкция на русском](#установка-и-обновление)
 
+Generate and publish **Russian-language comments on YouTube Shorts** using a local AI model. The Chrome extension uses the video title, up to six visible viewer comments and, optionally, one video frame. It does not process audio.
+
+Connect **Ollama, LM Studio, llama.cpp, Jan** or a local OpenAI-compatible server. Choose a model, comment style, posting delay and video count. Turn off frame analysis for text-only models.
+
+**Quick start.** Start your local server, unzip the download and open `chrome://extensions/`. Enable **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`. Open a Short and click the extension icon. Start with one video. Comments are posted publicly from the active channel without individual approval.
+
+### Как работает расширение
+
+**Shorts Ollama** генерирует и публикует комментарии на русском языке. Модель учитывает заголовок ролика, до шести видимых комментариев зрителей и, по желанию, один кадр видео. Для текстовых моделей можно отключить анализ кадра. Звук не обрабатывается.
 ![Меню Shorts Ollama с выбором модели, количества роликов и стиля](menu.png)
-
-[Скачать ZIP](https://github.com/xelsing1991-maker/shorts-ollama/archive/refs/heads/main.zip)
 
 ## Установка и обновление
 
