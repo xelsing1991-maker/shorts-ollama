@@ -114,7 +114,7 @@ async function reloadTab(task,request){
   chrome.tabs.onUpdated.addListener(updated)
   chrome.tabs.onRemoved.addListener(closed)
   ctrl.signal.addEventListener('abort',cancel,{once:true})
-  chrome.tabs.reload(id).catch(()=>finish(Error('Chrome не обновил вкладку')))
+  chrome.tabs.reload(id,{bypassCache:true}).catch(()=>finish(Error('Chrome не обновил вкладку без кеша')))
  })
 }
 async function launch(task){
@@ -128,7 +128,7 @@ async function launch(task){
    task.count=result.count
    task.reloading=true
    await badge('↻')
-   await logEvent('Три ролика без кнопки · обновляю вкладку',result.path,3)
+   await logEvent('Три ролика без кнопки · обновляю вкладку без кеша (Ctrl+F5)',result.path,3)
    await reloadTab(task,result)
    skip=result.skip
    task.reloading=false
@@ -191,7 +191,7 @@ async function shorts(opts,count=0,resumeAfter=''){
   await sleep(900)
   check()
   if(clip.paused&&clip.isConnected)clip.play().catch(()=>log('Воспроизведение не началось'))
-  await log('Страница обновлена · задание продолжено')
+  await log('Страница обновлена без кеша · задание продолжено')
  }
  while(count<limit){
   check()

@@ -87,7 +87,7 @@ async function init(){
  if(state.running){
   for(const el of $('settings').elements)el.disabled=el.id!=='stop'
   $('stop').hidden=false;$('start').hidden=true
-  tell(state.model+' · Опубликовано '+state.count+(state.reloading?' · Обновляю вкладку…':''))
+  tell(state.model+' · Опубликовано '+state.count+(state.reloading?' · Обновляю без кеша…':''))
   return
  }
  saved=(await chrome.storage.local.get('settings')).settings||{}
