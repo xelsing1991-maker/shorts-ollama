@@ -13,7 +13,12 @@ async function generate(data,image,signal){
  if(ollama)body.options={num_ctx:4096,num_predict:130}
  else body.max_tokens=512
  if(ollama&&/^qwen3/i.test(model))body.think=false
- const res=await fetch(base+(ollama?'/chat':'/chat/completions'),{method:'POST',signal,redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ const request=()=>fetch(base+(ollama?'/chat':'/chat/completions'),{method:'POST',signal,redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ let res=await request()
+ if(ollama&&res.status===500&&!signal.aborted){
+  await res.body?.cancel()
+  res=await request()
+ }
  if(!res.ok)throw Error(model+' HTTP '+res.status+' '+(await res.text()).slice(0,240))
  let buf='',out='',done=false
  function parse(line){
@@ -122,7 +127,7 @@ async function shorts(opts){
     const r=await chrome.runtime.sendMessage({data:{title:document.title,comments},image})
     if(r?.error)throw Error(r.error)
     const text=r?.text||''
-    if(text.length>=12&&text.length<=240&&!/SKIP|https?:|www\.|@|<|\n/i.test(text)&&!Object.values(history).includes(text)){
+    if(text.length>=12&&text.length<=240&&!/SKIP|https?:|www\.|@|<|\n/i.test(text)&&!Object.values(history).includes(text)&&!comments.includes(text)){
      check()
      for(let sec=Number(opts.delay);sec>0;sec--){check();status(sec+' с · '+text);await sleep(1000)}
      check();status('Публикую — '+text)
@@ -137,8 +142,11 @@ async function shorts(opts){
      history[path]=text
      await chrome.storage.local.set({history})
      check();if(location.pathname!==path)throw Error('Ролик сменился')
+     if(!field.isConnected||!p.contains(field)||field.innerText.trim()!==text||!submit.isConnected||submit.disabled||submit.getAttribute('aria-disabled')==='true')throw Error('Редактор изменился')
+     const matches=()=>all('#content-text',p).filter(e=>e.innerText.trim()===text).length
+     const before=matches()
      submit.click()
-     await wait(()=>all('#content-text',p).some(e=>e.innerText.includes(text.slice(0,12))),'YouTube не подтвердил публикацию. Повторно не отправляю')
+     await wait(()=>location.pathname===path&&matches()>before,'YouTube не подтвердил публикацию. Повторно не отправляю')
      count++;chrome.runtime.sendMessage({count}).catch(()=>{})
     }
    }

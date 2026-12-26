@@ -23,7 +23,7 @@ async function load(){
   const names=ollama?list.models.filter(m=>!m.remote_model&&!m.remote_host&&!m.name.endsWith(':cloud')).map(m=>m.name):list.data.map(m=>m.id)
   if(!names.length)throw Error('Нет доступных моделей')
   for(const name of names)$('model').add(new Option(name,name))
-  const preferred=saved.base===base?saved.model:'qwen3.5:9b'
+  const preferred=(saved.base===base||ollama&&saved.ollama)?saved.model:'qwen3.5:9b'
   if(names.includes(preferred))$('model').value=preferred
   $('start').disabled=false
   tell('Моделей: '+names.length+' · Публикация от текущего канала YouTube')
@@ -46,7 +46,7 @@ $('settings').onsubmit=async e=>{
   }
   if(!opts.forever&&!Number.isSafeInteger(+opts.count))throw Error('Проверьте количество')
   if(ollama){
-   const res=await fetch(base+'/show',{method:'POST',body:JSON.stringify({model:opts.model}),signal:AbortSignal.timeout(5000)})
+   const res=await fetch(base+'/show',{method:'POST',redirect:'error',body:JSON.stringify({model:opts.model}),signal:AbortSignal.timeout(5000)})
    if(!res.ok)throw Error('Не удалось проверить модель')
    const info=await res.json()
    if(info.remote_model||info.remote_host)throw Error('Выберите локальную модель')

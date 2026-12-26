@@ -1,7 +1,7 @@
 # YouTube Shorts AI Commenter
 ## Автокомментарии к YouTube Shorts с локальным ИИ
 
-**Shorts Ollama 1.2** · Chrome Extension · [Download ZIP / Скачать ZIP](https://github.com/xelsing1991-maker/shorts-ollama/archive/refs/heads/main.zip) · [Инструкция на русском](#установка-и-обновление)
+**Shorts Ollama 1.2.1** · Chrome Extension · [Download ZIP / Скачать ZIP](https://github.com/xelsing1991-maker/shorts-ollama/releases/latest/download/shorts-ollama.zip) · [Инструкция на русском](#установка-и-обновление)
 
 Generate and publish **Russian-language comments on YouTube Shorts** using a local AI model. The Chrome extension uses the video title, up to six visible viewer comments and, optionally, one video frame. It does not process audio.
 
