@@ -1,6 +1,26 @@
 const $=id=>document.getElementById(id)
 const tell=(text,error=false)=>{$('note').textContent=text;$('note').className=error?'error':''}
 const msg=action=>chrome.runtime.sendMessage({action})
+const report=(step,e)=>chrome.runtime.sendMessage({action:'menuError',reason:step+' · '+(e.message.match(/HTTP \d{3}/)?.[0]||e.name)}).catch(()=>{})
+function showLogs(logs=[]){
+ $('logCount').textContent=logs.length
+ $('downloadLog').disabled=!logs.length
+ $('logView').textContent=logs.slice().reverse().map(r=>
+  new Date(r.time).toLocaleString('ru-RU')+' · v'+r.version+' · опубликовано '+r.count+
+  (r.misses?' · без кнопки '+r.misses+'/3':'')+'\n'+r.event+(r.path?' · '+r.path:'')
+ ).join('\n\n')||'Пока нет записей'
+}
+$('downloadLog').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob(['\uFEFF',$('logView').textContent],{type:'text/plain;charset=utf-8'}))
+ a.download='shorts-ollama-'+new Date().toISOString().replace(/[:.]/g,'-')+'.txt'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area==='local'&&changes.logs)showLogs(changes.logs.newValue)
+})
+chrome.storage.local.get('logs').then(({logs})=>showLogs(logs))
 let saved={},seq=0,base,ollama
 async function load(){
  const n=++seq,source=$('source').value
@@ -27,7 +47,10 @@ async function load(){
   if(names.includes(preferred))$('model').value=preferred
   $('start').disabled=false
   tell('Моделей: '+names.length+' · Публикация от текущего канала YouTube')
- }catch(e){if(n===seq)tell('Проверьте локальный сервер и нажмите ↻. '+e.message,true)}
+ }catch(e){if(n===seq){
+  tell('Проверьте локальный сервер и нажмите ↻. '+e.message,true)
+  report('Загрузка моделей',e)
+ }}
 }
 $('source').onchange=$('refresh').onclick=load
 $('url').oninput=()=>{seq++;$('start').disabled=true;tell('Нажмите ↻ для загрузки моделей')}
@@ -47,7 +70,7 @@ $('settings').onsubmit=async e=>{
   if(!opts.forever&&!Number.isSafeInteger(+opts.count))throw Error('Проверьте количество')
   if(ollama){
    const res=await fetch(base+'/show',{method:'POST',redirect:'error',body:JSON.stringify({model:opts.model}),signal:AbortSignal.timeout(5000)})
-   if(!res.ok)throw Error('Не удалось проверить модель')
+   if(!res.ok)throw Error('Не удалось проверить модель · HTTP '+res.status)
    const info=await res.json()
    if(info.remote_model||info.remote_host)throw Error('Выберите локальную модель')
    if(info.capabilities&&!info.capabilities.includes('completion'))throw Error('Модель не генерирует текст')
@@ -57,14 +80,14 @@ $('settings').onsubmit=async e=>{
   const result=await chrome.runtime.sendMessage({action:'start',id:tab.id,opts})
   if(result.error)throw Error(result.error)
   window.close()
- }catch(err){tell(err.message,true);$('start').disabled=false}
+ }catch(err){tell(err.message,true);$('start').disabled=false;report('Запуск',err)}
 }
 async function init(){
  const state=await msg('state')
  if(state.running){
   for(const el of $('settings').elements)el.disabled=el.id!=='stop'
   $('stop').hidden=false;$('start').hidden=true
-  tell(state.model+' · Опубликовано '+state.count)
+  tell(state.model+' · Опубликовано '+state.count+(state.reloading?' · Обновляю вкладку…':''))
   return
  }
  saved=(await chrome.storage.local.get('settings')).settings||{}
