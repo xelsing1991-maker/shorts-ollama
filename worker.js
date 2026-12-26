@@ -81,12 +81,13 @@ async function shorts(opts){
  chrome.runtime.onMessage.addListener(stop)
  const visible=e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&r.bottom>0&&r.top<innerHeight&&r.left<innerWidth&&r.right>0}
  const all=(q,root=document)=>[...root.querySelectorAll(q)].filter(visible)
- const button=(re,root)=>all('button',root).find(e=>re.test(e.getAttribute('aria-label')||e.innerText.trim()))
+ const button=(re,root)=>all('button',root).find(e=>!e.disabled&&e.getAttribute('aria-disabled')!=='true'&&(re.test(e.getAttribute('aria-label')?.trim()||'')||re.test(e.innerText.trim())))
  const check=()=>{if(stopped||document.hidden||!location.pathname.startsWith('/shorts/'))throw Error('Остановлено')}
+ class SkipVideo extends Error{}
  async function wait(fn,message,tries=40){
   for(let i=0;i<tries;i++){check();const x=fn();if(x)return x;await sleep(250)}
   check()
-  if(message)throw Error(message)
+  if(message)throw new SkipVideo(message)
   return null
  }
  const panel=()=>all('ytd-engagement-panel-section-list-renderer, #anchored-panel').find(e=>e.querySelector('#simplebox-placeholder'))
@@ -95,12 +96,28 @@ async function shorts(opts){
  document.body.append(box)
  const limit=opts.forever?Infinity:Number(opts.count)
  const status=t=>box.textContent=count+'/'+(limit===Infinity?'∞':limit)+' · '+t
+ async function next(path){
+  const changed=()=>location.pathname!==path
+  for(let attempt=1;attempt<=3;attempt++){
+   check()
+   if(changed())return true
+   status('Следующий ролик · попытка '+attempt+'/3')
+   const nextButton=await wait(()=>changed()||button(/Следующее видео|Next video/i),null,12)
+   if(changed())return true
+   if(!nextButton)continue
+   nextButton.click()
+   if(await wait(changed,null,20))return true
+  }
+  return changed()
+ }
  const heartbeat=setInterval(()=>chrome.runtime.sendMessage({active:true}).then(ok=>{if(!ok)stop()}).catch(stop),20000)
  try{
  const history=(await chrome.storage.local.get('history')).history||{}
  while(count<limit){
   check()
   const path=location.pathname
+  let inserted
+  try{
   if(!history[path]){
    status('Читаю обсуждение')
    if(!panel()){
@@ -130,40 +147,67 @@ async function shorts(opts){
     if(text.length>=12&&text.length<=240&&!/SKIP|https?:|www\.|@|<|\n/i.test(text)&&!Object.values(history).includes(text)&&!comments.includes(text)){
      check()
      for(let sec=Number(opts.delay);sec>0;sec--){check();status(sec+' с · '+text);await sleep(1000)}
-     check();status('Публикую — '+text)
-     if(location.pathname!==path||!p.isConnected)throw Error('Ролик сменился')
-     p.querySelector('#simplebox-placeholder').click()
+     check();status('Открываю редактор')
+     if(location.pathname!==path)throw Error('Ролик сменился')
+     const placeholder=await wait(()=>p.isConnected&&p.querySelector('#simplebox-placeholder'),'Поле комментария недоступно',16)
+     if(location.pathname!==path)throw Error('Ролик сменился')
+     placeholder.click()
      const field=await wait(()=>all('#contenteditable-root',p)[0],'Не открылось поле комментария')
+     if(location.pathname!==path)throw Error('Ролик сменился')
      if(field.innerText.trim())throw Error('Есть черновик')
      field.focus();document.execCommand('insertText',false,text)
-     const submit=await wait(()=>button(/^(Оставить комментарий|Comment)$/i,p),'Не найдена кнопка отправки')
+     inserted={field,text,p}
+     status('Жду кнопку публикации…')
+     const submit=await wait(()=>{
+      if(location.pathname!==path)throw Error('Ролик сменился')
+      return button(/^(Оставить комментарий|Comment)$/i,p)
+     },'Кнопка публикации недоступна',48)
      check()
-     if(location.pathname!==path||field.innerText.trim()!==text||submit.disabled)throw Error('Проверьте текст')
+     if(location.pathname!==path)throw Error('Ролик сменился')
+     if(!field.isConnected||!field.innerText.trim())throw new SkipVideo('Поле комментария исчезло')
+     if(field.innerText.trim()!==text)throw Error('Проверьте текст')
      history[path]=text
      await chrome.storage.local.set({history})
      check();if(location.pathname!==path)throw Error('Ролик сменился')
-     if(!field.isConnected||!p.contains(field)||field.innerText.trim()!==text||!submit.isConnected||submit.disabled||submit.getAttribute('aria-disabled')==='true')throw Error('Редактор изменился')
+     if(!field.isConnected||!p.contains(field)||!submit.isConnected||submit.disabled||submit.getAttribute('aria-disabled')==='true')throw new SkipVideo('Кнопка публикации исчезла')
+     if(field.innerText.trim()!==text)throw Error('Редактор изменился')
      const matches=()=>all('#content-text',p).filter(e=>e.innerText.trim()===text).length
      const before=matches()
+     status('Публикую · '+text)
      submit.click()
      await wait(()=>location.pathname===path&&matches()>before,'YouTube не подтвердил публикацию. Повторно не отправляю')
      count++;chrome.runtime.sendMessage({count}).catch(()=>{})
     }
    }
   }
+  }catch(e){
+   if(!(e instanceof SkipVideo))throw e
+   check()
+   if(location.pathname!==path)throw Error('Ролик сменился')
+   if(inserted){
+    const {field,text,p}=inserted
+    if(field.isConnected&&p.contains(field)&&field.innerText===text){
+     field.textContent=''
+     field.dispatchEvent(new Event('input',{bubbles:true}))
+    }
+   }
+   status(e.message+' · пропускаю')
+   await sleep(900)
+  }
   if(count>=limit)break
   check()
   if(location.pathname!==path)throw Error('Ролик сменился')
   const p=panel()||all('#anchored-panel,ytd-engagement-panel-section-list-renderer').find(e=>button(/^(Закрыть|Close)$/i,e))
-  if(p)button(/^(Закрыть|Close)$/i,p)?.click()
-  await sleep(400);check()
-  const next=await wait(()=>button(/Следующее видео|Next video/i),'Не найдена кнопка следующего видео')
-  if(location.pathname!==path)throw Error('Ролик сменился')
-  next.click()
-  await wait(()=>location.pathname!==path,'YouTube не переключился на следующий ролик');await sleep(1500)
+  if(p){
+   if(all('#contenteditable-root',p).some(e=>e.innerText.trim()))throw Error('Есть черновик')
+   button(/^(Закрыть|Close)$/i,p)?.click()
+   await sleep(400)
+  }
+  if(!await next(path)){status('Лента не переключилась за 3 попытки');await sleep(2500);break}
+  await sleep(1500)
  }
  return String(count)
- }catch(e){if(!stopped)alert('Shorts — подтверждено '+count+'. '+e.message);return String(count)}
+ }catch(e){if(!stopped&&!document.hidden)alert('Shorts — подтверждено '+count+'. '+e.message);return String(count)}
  finally{clearInterval(heartbeat);chrome.runtime.onMessage.removeListener(stop);box.remove()}
 }
 
