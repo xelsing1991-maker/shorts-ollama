@@ -1,7 +1,7 @@
 # YouTube Shorts AI Commenter
 ## Автокомментарии к YouTube Shorts с локальным ИИ
 
-**Shorts Ollama 1.2.4** · Chrome Extension · [Download ZIP / Скачать ZIP](https://github.com/xelsing1991-maker/shorts-ollama/releases/latest/download/shorts-ollama.zip) · [Инструкция на русском](#установка-и-обновление)
+**Shorts Ollama 1.3.0** · Chrome Extension · [Download ZIP / Скачать ZIP](https://github.com/xelsing1991-maker/shorts-ollama/releases/latest/download/shorts-ollama.zip) · [Инструкция на русском](#установка-и-обновление)
 
 Generate and publish **Russian-language comments on YouTube Shorts** using a local AI model. The Chrome extension uses the video title, up to six visible viewer comments and, optionally, one video frame. It does not process audio.
 
@@ -35,6 +35,8 @@ Connect **Ollama, LM Studio, llama.cpp, Jan** or a local OpenAI-compatible serve
 Для другого OpenAI-совместимого сервера выберите **Свой сервер**, укажите HTTP-адрес на localhost или 127.0.0.1 с портом и путём /v1, затем нажмите ↻. Нужны список моделей и потоковый Chat Completions без обязательного ключа API. Для текстовых моделей отключите **Учитывать кадр видео**.
 
 - Укажите количество публикаций или выберите **Без лимита**. Пропущенные ролики не учитываются.
+- В меню «От чьего лица» выберите мужской или женский род либо «Не указывать пол». По умолчанию выбран мужской род.
+- В меню «Мой профиль» упоминания отключены по умолчанию. Если в вашем профиле есть ссылка на VPN в Telegram, её можно упоминать при вопросах о VPN или в обсуждениях на эту тему. Сам адрес в текст не вставляется.
 - Выберите стиль комментария и паузу в секундах. При нулевой паузе текст отправляется сразу после генерации.
 - Нажмите **Запустить публикацию**. Настройки сохранятся. Оставьте вкладку видимой.
 - Для остановки снова откройте меню и нажмите **Остановить**.

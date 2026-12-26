@@ -55,6 +55,13 @@ async function load(){
 $('source').onchange=$('refresh').onclick=load
 $('url').oninput=()=>{seq++;$('start').disabled=true;tell('Нажмите ↻ для загрузки моделей')}
 $('forever').onchange=()=>{$('count').disabled=$('forever').checked}
+$('profileMode').onchange=()=>{
+ const mode=$('profileMode').value
+ $('profileHint').hidden=mode==='off'
+ $('profileHint').textContent=mode==='question'
+  ?'Упомянуть ссылку на VPN в Telegram, только если о нём спрашивают.'
+  :'Упомянуть ссылку на VPN в Telegram, если она подходит к обсуждению.'
+}
 $('stop').onclick=async()=>{await msg('stop');window.close()}
 $('settings').onsubmit=async e=>{
  e.preventDefault()
@@ -64,7 +71,7 @@ $('settings').onsubmit=async e=>{
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true})
   if(!tab.url?.startsWith('https://www.youtube.com/shorts/'))throw Error('Сначала откройте ролик YouTube Shorts')
   const opts={base,ollama}
-  for(const id of ['source','url','model','count','forever','tone','vision','delay']){
+  for(const id of ['source','url','model','count','forever','tone','voice','profileMode','vision','delay']){
    const el=$(id);opts[id]=el.type==='checkbox'?el.checked:el.value
   }
   if(!opts.forever&&!Number.isSafeInteger(+opts.count))throw Error('Проверьте количество')
@@ -95,6 +102,7 @@ async function init(){
   const el=$(id);if(el)el[el.type==='checkbox'?'checked':'value']=value
  }
  $('forever').onchange()
+ $('profileMode').onchange()
  await load()
 }
 init().catch(e=>tell(e.message,true))
